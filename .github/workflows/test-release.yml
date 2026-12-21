@@ -57,6 +57,7 @@ jobs:
       - name: Test
         uses: urob/zmk-actions/test@e89b7f5bd1226bc6cf9d20c12e649dc44b0a24a2 # v12.2.0
         with:
+          verbose: false
           test-dir: tests
           workspace: ${{ steps.setup-zmk.outputs.workspace }}
           zmk-src-dir: ${{ steps.setup-zmk.outputs.zmk-src-dir }}
