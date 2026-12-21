@@ -17,6 +17,46 @@ on:
 
 jobs:
   test:
-    uses: urob/zmk-actions/.github/workflows/run-tests.yml@e89b7f5bd1226bc6cf9d20c12e649dc44b0a24a2 # v12.2.0
-    with:
-      toolchain: gnuarmemb
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set ZMK version
+        run: |
+          export ZMK_VERSION="$(cat VERSION)"
+          yq e -i '(.manifest.projects[] | select(.name=="zmk") | .revision) = env(ZMK_VERSION)' \
+            tests/west.yml
+          cat tests/west.yml
+
+      - name: Compatibility links for ZMK v0.3 run-test.sh
+        run: |
+          # ZMK v0.3.0 run-test.sh looks for native_posix_64.keymap, whereas
+          # tests/ was migrated to native_sim.keymap for ZMK main.
+          find tests -name native_sim.keymap | while read -r keymap; do
+            dir="$(dirname "$keymap")"
+            if [ ! -e "$dir/native_posix_64.keymap" ]; then
+              ln -s native_sim.keymap "$dir/native_posix_64.keymap"
+            fi
+          done
+
+      - name: Set up West and Zephyr SDK
+        uses: urob/zmk-actions/setup-sdk@e89b7f5bd1226bc6cf9d20c12e649dc44b0a24a2 # v12.2.0
+        with:
+          toolchain: gnuarmemb
+
+      - name: Pull in ZMK and Zephyr modules
+        uses: urob/zmk-actions/setup-zmk@e89b7f5bd1226bc6cf9d20c12e649dc44b0a24a2 # v12.2.0
+        id: setup-zmk
+        with:
+          config: tests
+          always-update-west: true
+
+      - name: Test
+        uses: urob/zmk-actions/test@e89b7f5bd1226bc6cf9d20c12e649dc44b0a24a2 # v12.2.0
+        with:
+          test-dir: tests
+          workspace: ${{ steps.setup-zmk.outputs.workspace }}
+          zmk-src-dir: ${{ steps.setup-zmk.outputs.zmk-src-dir }}
